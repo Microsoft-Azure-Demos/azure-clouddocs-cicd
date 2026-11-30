@@ -1,35 +1,35 @@
-
 # Name displayed in the GitHub Actions interface
-name: CloudDocs CI
+name: CloudDocs CI/CD
 
 # Define the events that trigger this workflow
 on:
-  # Trigger when code is pushed to the main branch
+  # Run the workflow when code is pushed to main
   push:
     branches:
       - main
 
-  # Trigger when a pull request targets the main branch
+  # Also run tests and Docker builds for pull requests targeting main
   pull_request:
     branches:
       - main
 
-# Set the permissions granted to the workflow's GITHUB_TOKEN
+# Define the permissions granted to the workflow's GITHUB_TOKEN
 permissions:
   # Allow the workflow to read repository contents
   contents: read
 
-# Define the jobs executed by this workflow
-jobs:
-  # Internal job ID
-  test:
-    # Display name shown in GitHub Actions
-    name: Run Python Tests
+  # Allow the workflow to request a GitHub OIDC token for Azure authentication
+  id-token: write
 
-    # Run the job on a GitHub-hosted Ubuntu runner
+jobs:
+  # Define the main CI/CD job
+  build_and_push:
+    # Display name shown in GitHub Actions
+    name: Test, Build and Push Docker Image
+
+    # Execute the job on a GitHub-hosted Ubuntu runner
     runs-on: ubuntu-latest
 
-    # Steps are executed sequentially
     steps:
       # Download the repository code into the runner workspace
       - name: Checkout repository
@@ -42,33 +42,70 @@ jobs:
           # Use Python 3.12 to match our Docker runtime
           python-version: "3.12"
 
-          # Enable pip dependency caching to speed up future runs
+          # Enable pip dependency caching
           cache: pip
 
-          # File used to calculate the pip cache key
+          # Use this file to calculate the pip cache key
           cache-dependency-path: app/requirements.txt
 
       # Install the Python packages required by the application and tests
       - name: Install dependencies
         run: |
-          # Upgrade pip to the latest available version
+          # Upgrade pip
           python -m pip install --upgrade pip
 
-          # Install dependencies listed in the application's requirements file
+          # Install application and test dependencies
           pip install -r app/requirements.txt
 
-      # Execute the automated test suite
-      - name: Run tests
+      # Execute automated tests before building the Docker image
+      - name: Run Python tests
         run: |
-          # Run pytest with verbose output to display individual test results
+          # Run pytest with verbose output
           python -m pytest -v
 
-      # Build the Docker image after tests have passed
+      # Build the Docker image only after all tests pass
       - name: Build Docker image
         run: |
-          # Build the image using the Dockerfile and project root as build context
-          # Tag the image with the current Git commit SHA for traceability
+          # Build the image and tag it with the current commit SHA
           docker build \
             -t clouddocs:${{ github.sha }} \
             -f docker/Dockerfile \
             .
+
+      # Authenticate to Azure using GitHub OIDC
+      # This step runs only for pushes to the main branch
+      - name: Azure login (OIDC)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: azure/login@v2
+        with:
+          # Application (client) ID of the Entra application registration
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+
+          # Directory (tenant) ID of the Microsoft Entra tenant
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+
+          # Azure subscription containing the Container Registry
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Authenticate Docker to the Azure Container Registry
+      - name: Log in to Azure Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          # Use the Azure CLI session to authenticate to ACR
+          az acr login --name awudi18acr
+
+      # Add the ACR registry address to the locally built image tag
+      - name: Tag Docker image for ACR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          # Create the fully qualified image name
+          docker tag \
+            clouddocs:${{ github.sha }} \
+            awudi18acr.azurecr.io/clouddocs:${{ github.sha }}
+
+      # Upload the Docker image to Azure Container Registry
+      - name: Push Docker image to ACR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          # Push the commit-specific image tag to ACR
+          docker push awudi18acr.azurecr.io/clouddocs:${{ github.sha }}
