@@ -60,6 +60,30 @@ def download(filename):
     )
 
 
+@app.route("/delete/<filename>", methods=["POST"])
+def delete(filename):
+    # Sanitize the filename to prevent path traversal attacks
+    safe_name = secure_filename(filename)
+
+    # Reject invalid filenames
+    if not safe_name:
+        return "Invalid filename", 400
+
+    # Construct the path to the document
+    file_path = UPLOAD_FOLDER / safe_name
+
+    # Check whether the document exists
+    if not file_path.is_file():
+        return "Document not found", 404
+
+    # Delete the document from the upload directory
+    file_path.unlink()
+
+    # Redirect back to the document list
+    return redirect(url_for("index"))
+
+
+
 @app.route("/health")
 def health():
     return jsonify(status="healthy"), 200

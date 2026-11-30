@@ -39,6 +39,10 @@
         }
 
         .document-list li {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
             padding: 12px;
             margin-bottom: 8px;
             background: #f7f7f7;
@@ -52,6 +56,20 @@
 
         a:hover {
             text-decoration: underline;
+        }
+
+        /* Style the delete button */
+        .delete-button {
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 7px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .delete-button:hover {
+            background: #b02a37;
         }
 
         .version {
@@ -83,7 +101,21 @@
         <ul class="document-list">
             {% for document in documents %}
                 <li>
-                    <a href="/download/{{ document }}">{{ document }}</a>
+                    <!-- Link to download the document -->
+                    <a href="{{ url_for('download', filename=document) }}">
+                        {{ document }}
+                    </a>
+
+                    <!-- Form to delete the document -->
+                    <form
+                        action="{{ url_for('delete', filename=document) }}"
+                        method="POST"
+                        onsubmit="return confirm('Are you sure you want to delete this document?');"
+                    >
+                        <button type="submit" class="delete-button">
+                            Delete
+                        </button>
+                    </form>
                 </li>
             {% endfor %}
         </ul>
