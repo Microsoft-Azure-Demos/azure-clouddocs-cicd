@@ -1,38 +1,74 @@
 
+# Name displayed in the GitHub Actions interface
 name: CloudDocs CI
 
+# Define the events that trigger this workflow
 on:
+  # Trigger when code is pushed to the main branch
   push:
     branches:
       - main
+
+  # Trigger when a pull request targets the main branch
   pull_request:
     branches:
       - main
 
+# Set the permissions granted to the workflow's GITHUB_TOKEN
 permissions:
+  # Allow the workflow to read repository contents
   contents: read
 
+# Define the jobs executed by this workflow
 jobs:
+  # Internal job ID
   test:
+    # Display name shown in GitHub Actions
     name: Run Python Tests
+
+    # Run the job on a GitHub-hosted Ubuntu runner
     runs-on: ubuntu-latest
 
+    # Steps are executed sequentially
     steps:
+      # Download the repository code into the runner workspace
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Install and configure the required Python version
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
+          # Use Python 3.12 to match our Docker runtime
           python-version: "3.12"
+
+          # Enable pip dependency caching to speed up future runs
           cache: pip
+
+          # File used to calculate the pip cache key
           cache-dependency-path: app/requirements.txt
 
+      # Install the Python packages required by the application and tests
       - name: Install dependencies
         run: |
+          # Upgrade pip to the latest available version
           python -m pip install --upgrade pip
+
+          # Install dependencies listed in the application's requirements file
           pip install -r app/requirements.txt
 
+      # Execute the automated test suite
       - name: Run tests
         run: |
+          # Run pytest with verbose output to display individual test results
           python -m pytest -v
+
+      # Build the Docker image after tests have passed
+      - name: Build Docker image
+        run: |
+          # Build the image using the Dockerfile and project root as build context
+          # Tag the image with the current Git commit SHA for traceability
+          docker build \
+            -t clouddocs:${{ github.sha }} \
+            -f docker/Dockerfile \
+            .
