@@ -1,0 +1,100 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document Portal</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+            background: #f4f6f8;
+            color: #333;
+        }
+
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+        }
+
+        h1 {
+            color: #1f4e79;
+        }
+
+        .upload-section {
+            margin: 30px 0;
+            padding: 20px;
+            background: #eef4fa;
+            border-radius: 8px;
+        }
+
+        .document-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .document-list li {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f7f7f7;
+            border-radius: 5px;
+        }
+
+        a {
+            color: #1565c0;
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .version {
+            margin-top: 30px;
+            color: #777;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>Document Management Portal</h1>
+    <p>Upload, manage, and download your business documents.</p>
+
+    <div class="upload-section">
+        <h2>Upload Document</h2>
+
+        <form action="/upload" method="POST" enctype="multipart/form-data">
+            <input type="file" name="file" required>
+            <button type="submit">Upload</button>
+        </form>
+    </div>
+
+    <h2>Available Documents</h2>
+
+    {% if documents %}
+        <ul class="document-list">
+            {% for document in documents %}
+                <li>
+                    <a href="/download/{{ document }}">{{ document }}</a>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No documents uploaded yet.</p>
+    {% endif %}
+
+    <div class="version">
+        Application version: {{ app_version }}
+    </div>
+
+</div>
+</body>
+</html>
